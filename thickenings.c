@@ -436,6 +436,8 @@ int main(int argc, const char *argv[])
   printf("\n");
   printf("Found %d thickenings, %d fat, %d slim, %d balanced\n\n", thickenings_count, fat_count, slim_count, balanced_count);
 
+
+
   /*
   for(int i = 0; i < balanced_count; i++) {
     // figure out invariances
