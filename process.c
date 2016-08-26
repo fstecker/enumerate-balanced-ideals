@@ -95,7 +95,13 @@ int main(int argc, const char *argv[])
 
   // finally do stuff
 
+  int counter = 0;
+
   while(fread(level, sizeof(int), order, infile) == order) {
+
+    if((counter++) % 100000 == 0)
+      print_thickening(rank, order, level, 0, 0, 0, alphabet, stdout);
+    continue;
 
     for(int j = 0; j < rank; j++) {
       left_invariant[j] = 1;
@@ -103,9 +109,9 @@ int main(int argc, const char *argv[])
     }
     for(int j = 0; j < order; j++) {
       for(int k = 0; k < rank; k++) {
-	if(level[j] == 0 && level[graph[j].left[k]] != 0 || level[j] != 0 && level[graph[j].left[k]] == 0)
+	if(level[j] > 0 && level[graph[j].left[k]] < 0 || level[j] < 0 && level[graph[j].left[k]] > 0)
 	  left_invariant[k] = 0;
-	if(level[j] == 0 && level[graph[j].right[k]] != 0 || level[j] != 0 && level[graph[j].right[k]] == 0)
+	if(level[j] > 0 && level[graph[j].right[k]] < 0 || level[j] < 0 && level[graph[j].right[k]] > 0)
 	  right_invariant[k] = 0;
       }
     }
@@ -113,7 +119,7 @@ int main(int argc, const char *argv[])
     ngens = 0;
     memset(generators, 0, order*sizeof(int));
     for(int j = 0; j < order; j++) {
-      if(level[j] == -1 && generators[j] == 0) { // ignore the generator, if it is equivalent to one already seen
+      if(level[j] == 1000 && generators[j] == 0) { // ignore the generator, if it is equivalent to one already seen
 	ngens++;
 	queue_init(&queue);
 	queue_put(&queue, j);

@@ -1,5 +1,5 @@
 HEADERS=coxeter.h thickenings.h queue.h
-OPTIONS=-O0 -g -std=gnu99
+OPTIONS=-O3 -g -std=gnu99
 
 all: generate process
 
