@@ -47,7 +47,8 @@ int main(int argc, const char *argv[])
   int rank, order;
   semisimple_type_t type;
   int n;
-  int *thickenings, *level;
+  int *thickenings;
+  signed char *level;
   node_t *graph;
   int *left, *right;
   int *left_invariant, *right_invariant;
@@ -58,7 +59,7 @@ int main(int argc, const char *argv[])
   int current;
   int *seen;
   int *generators;
-  int ngens;
+  int ngens, nleft, nright;
 
   char string_buffer1[1000];
   const char *alphabet = "abcdefghijklmnopqrstuvwxyz";
@@ -86,7 +87,7 @@ int main(int argc, const char *argv[])
   right_invariant = (int*)malloc(rank*sizeof(int));
   seen = (int*)malloc(order*sizeof(int));
   generators = (int*)malloc(order*sizeof(int));
-  level = (int*)malloc(order*sizeof(int));
+  level = (signed char*)malloc(order*sizeof(int));
   for(int i = 0; i < order; i++) {
     graph[i].left = &left[i*rank];
     graph[i].right = &right[i*rank];
@@ -97,11 +98,13 @@ int main(int argc, const char *argv[])
 
   int counter = 0;
 
-  while(fread(level, sizeof(int), order, infile) == order) {
+  while(fread(level, sizeof(signed char), order, infile) == order) {
 
+    /*
     if((counter++) % 100000 == 0)
       print_thickening(rank, order, level, 0, 0, 0, alphabet, stdout);
     continue;
+    */
 
     for(int j = 0; j < rank; j++) {
       left_invariant[j] = 1;
@@ -109,17 +112,27 @@ int main(int argc, const char *argv[])
     }
     for(int j = 0; j < order; j++) {
       for(int k = 0; k < rank; k++) {
-	if(level[j] > 0 && level[graph[j].left[k]] < 0 || level[j] < 0 && level[graph[j].left[k]] > 0)
+	if(level[j] > 0 && level[graph[j].left[k]] < 0 || level[j] < 0 && level[graph[j].left[k]] > 0) {
 	  left_invariant[k] = 0;
-	if(level[j] > 0 && level[graph[j].right[k]] < 0 || level[j] < 0 && level[graph[j].right[k]] > 0)
+	}
+	if(level[j] > 0 && level[graph[j].right[k]] < 0 || level[j] < 0 && level[graph[j].right[k]] > 0) {
 	  right_invariant[k] = 0;
+	}
       }
+    }
+
+    nleft = nright = 0;
+    for(int j = 0; j < rank; j ++) {
+      if(left_invariant[j])
+	nleft++;
+      if(right_invariant[j])
+	nright++;
     }
 
     ngens = 0;
     memset(generators, 0, order*sizeof(int));
     for(int j = 0; j < order; j++) {
-      if(level[j] == 1000 && generators[j] == 0) { // ignore the generator, if it is equivalent to one already seen
+      if(level[j] == HEAD_MARKER && generators[j] == 0) { // ignore the generator, if it is equivalent to one already seen
 	ngens++;
 	queue_init(&queue);
 	queue_put(&queue, j);
@@ -137,31 +150,33 @@ int main(int argc, const char *argv[])
       }
     }
 
-    printf("left: ");
-    for(int j = 0; j < rank; j++)
-      printf("%c", left_invariant[j] ? alphabet[j] : ' ');
-    printf(" right: ");
-    for(int j = 0; j < rank; j++)
-      printf("%c", right_invariant[j] ? alphabet[j] : ' ');
-    printf(" generators: ");
+    if(nleft >= 2 && nright >= 2) {
+      printf("left: ");
+      for(int j = 0; j < rank; j++)
+	printf("%c", left_invariant[j] ? alphabet[j] : ' ');
+      printf(" right: ");
+      for(int j = 0; j < rank; j++)
+	printf("%c", right_invariant[j] ? alphabet[j] : ' ');
+      printf(" generators: ");
 
-    memset(seen, 0, order*sizeof(int));
-    for(int i = 0; i < order; i++) {
-      if(generators[i] != 0 && seen[generators[i]-1] == 0) {
-	seen[generators[i]-1] = 1;
-	//	if(type.n == 1 && type.factors[0].series == 'A')
-	//	  printf("%s ", stringify_SLn1_permutation(graph[i].word, graph[i].wordlength, rank, string_buffer1));
-	//	else if(type.n == 1 && (type.factors[0].series == 'B' || type.factors[0].series == 'C'))
-	//	  printf("%s ", stringify_Onn1_permutation(graph[i].word, graph[i].wordlength, rank, string_buffer1));
-	//	else
+      memset(seen, 0, order*sizeof(int));
+      for(int i = 0; i < order; i++) {
+	if(generators[i] != 0 && seen[generators[i]-1] == 0) {
+	  seen[generators[i]-1] = 1;
+	  //	if(type.n == 1 && type.factors[0].series == 'A')
+	  //	  printf("%s ", stringify_SLn1_permutation(graph[i].word, graph[i].wordlength, rank, string_buffer1));
+	  //	else if(type.n == 1 && (type.factors[0].series == 'B' || type.factors[0].series == 'C'))
+	  //	  printf("%s ", stringify_Onn1_permutation(graph[i].word, graph[i].wordlength, rank, string_buffer1));
+	  //	else
 	  if(i == 0)
 	    printf("1 ");
 	  else
 	    printf("%s ", alphabetize(graph[i].word, graph[i].wordlength, alphabet, string_buffer1));
+	}
       }
-    }
 
-    printf("\n");
+      printf("\n");
+    }
   }
 
   if(infile != stdin)
