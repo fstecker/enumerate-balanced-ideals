@@ -3,6 +3,28 @@
 #include "thickenings.h"
 #include "queue.h"
 
+#define SWAP(t, a, b) do {t tmp = a; a = b; b = tmp;} while(0)
+
+char *stringify_Sp2n_permutation(int *word, int wordlength, int rank, int len, char *str)
+{
+  for(int i = 0; i < rank*2; i++)
+    str[i] = '1' + i;
+  str[2*rank] = 0;
+
+  for(int i = 0; i < wordlength; i++) {
+    if(word[i] == 0)
+      SWAP(char, str[rank-1], str[2*rank-1]);
+    else {
+      SWAP(char, str[rank-word[i]], str[rank-word[i]-1]);
+      SWAP(char, str[2*rank-word[i]], str[2*rank-word[i]-1]);
+    }
+  }
+
+  str[len] = 0;
+
+  return str;
+}
+
 int main(int argc, const char *argv[])
 {
   semisimple_type_t type;
@@ -17,13 +39,13 @@ int main(int argc, const char *argv[])
   char alphabet[] = "abcdefghijklmnopqrstuvwxyz";
   char buffer[1024];
 
-  int left = ~0x01; // 1111 1110
-  int right = ~0x01; // 1111 1101
+  int left = ~(1 << (atoi(argv[1]) - atoi(argv[3])));
+  int right = ~(1 << (atoi(argv[1]) - atoi(argv[2])));
 
   type.n = 1;
   type.factors = (simple_type_t*)malloc(type.n*sizeof(simple_type_t));
   type.factors[0].series = 'B';
-  type.factors[0].rank = 4;
+  type.factors[0].rank = atoi(argv[1]);
 
   rank = coxeter_rank(type);
   order = coxeter_order(type);
@@ -77,9 +99,10 @@ int main(int argc, const char *argv[])
   for(int i = 0; i < order; i++)
     if(reduced[i] == i) {
       if(i == 0)
-	printf("1 ");
+      	printf("1 ");
       else
 	printf("%s ", alphabetize(graph[i].word, graph[i].wordlength, alphabet, buffer));
+      //      printf("%s ", stringify_Sp2n_permutation(graph[i].word, graph[i].wordlength, rank, atoi(argv[2]), buffer));
     }
 
   printf("\n");

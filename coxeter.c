@@ -70,6 +70,14 @@ static void generate_schlaefli_matrix(semisimple_type_t type, gsl_matrix *mat)
 	    gsl_matrix_set(mat, offset + i, offset + j, 2.0);
 	  else if(i > 0 && j > 0 && (i - j == 1 || i - j == -1) || i == 0 && j == 2 || i == 2 && j == 0)
 	    gsl_matrix_set(mat, offset + i, offset + j, -1.0);
+    } else if(type.factors[k].series == 'F') {
+      ERROR(type.factors[k].rank != 4, "A Coxeter group of type %c%d does not exist or is not implemented!\n", type.factors[k].series, type.factors[k].rank);
+      for(int i = 0; i < 4; i++)
+	gsl_matrix_set(mat, offset + i, offset + i, 2.0);
+      for(int i = 0; i < 3; i++) {
+	gsl_matrix_set(mat, offset + i, offset + i + 1, i == 1 ? -sqrt(2.0) : -1.0);
+	gsl_matrix_set(mat, offset + i + 1, offset + i, i == 1 ? -sqrt(2.0) : -1.0);
+      }
     } else if(type.factors[k].series == 'G') {
       ERROR(type.factors[k].rank != 2, "A Coxeter group of type %c%d does not exist or is not implemented!\n", type.factors[k].series, type.factors[k].rank);
       gsl_matrix_set(mat, offset + 0, offset + 0, 2.0);

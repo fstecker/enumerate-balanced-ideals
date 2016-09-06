@@ -51,7 +51,8 @@ int main(int argc, const char *argv[])
   signed char *level;
   node_t *graph;
   int *left, *right;
-  int *left_invariant, *right_invariant;
+  int left_invariant, right_invariant;
+  int left_invariant_wanted = 0, right_invariant_wanted = 0;
   edgelist_t *edgelists;
   int *words;
 
@@ -59,7 +60,7 @@ int main(int argc, const char *argv[])
   int current;
   int *seen;
   int *generators;
-  int ngens, nleft, nright;
+  int ngens;
 
   char string_buffer1[1000];
   const char *alphabet = "abcdefghijklmnopqrstuvwxyz";
@@ -68,8 +69,21 @@ int main(int argc, const char *argv[])
 
   if(argc < 2)
     infile = stdin;
-  else
-    infile = fopen(argv[1], "rb");
+  else {
+    if(strcmp(argv[1], "-") == 0)
+      infile = stdin;
+    else
+      infile = fopen(argv[1], "rb");
+
+    if(argc >= 4) {
+      if(strcmp(argv[2], "-") != 0)
+	for(int i = 0; i < strlen(argv[2]); i++)
+	  left_invariant_wanted |= (1 << (argv[2][i] - 'a'));
+      if(strcmp(argv[3], "-") != 0)
+	for(int i = 0; i < strlen(argv[3]); i++)
+	  right_invariant_wanted |= (1 << (argv[3][i] - 'a'));
+    }
+  }
 
   fread(&type.n, sizeof(int), 1, infile);  // we completely trust the input data
   type.factors = malloc(type.n * sizeof(simple_type_t));
@@ -83,8 +97,6 @@ int main(int argc, const char *argv[])
   graph = (node_t*)malloc(order*sizeof(node_t));
   left = (int*)malloc(order*rank*sizeof(int));
   right = (int*)malloc(order*rank*sizeof(int));
-  left_invariant = (int*)malloc(rank*sizeof(int));
-  right_invariant = (int*)malloc(rank*sizeof(int));
   seen = (int*)malloc(order*sizeof(int));
   generators = (int*)malloc(order*sizeof(int));
   level = (signed char*)malloc(order*sizeof(int));
@@ -106,57 +118,46 @@ int main(int argc, const char *argv[])
     continue;
     */
 
-    for(int j = 0; j < rank; j++) {
-      left_invariant[j] = 1;
-      right_invariant[j] = 1;
-    }
+    left_invariant = right_invariant = -1; // all 1s
     for(int j = 0; j < order; j++) {
       for(int k = 0; k < rank; k++) {
 	if(level[j] > 0 && level[graph[j].left[k]] < 0 || level[j] < 0 && level[graph[j].left[k]] > 0) {
-	  left_invariant[k] = 0;
+	  left_invariant &= ~(1 << k);
 	}
 	if(level[j] > 0 && level[graph[j].right[k]] < 0 || level[j] < 0 && level[graph[j].right[k]] > 0) {
-	  right_invariant[k] = 0;
+	  right_invariant &= ~(1 << k);
 	}
       }
     }
 
-    nleft = nright = 0;
-    for(int j = 0; j < rank; j ++) {
-      if(left_invariant[j])
-	nleft++;
-      if(right_invariant[j])
-	nright++;
-    }
-
-    ngens = 0;
-    memset(generators, 0, order*sizeof(int));
-    for(int j = 0; j < order; j++) {
-      if(level[j] == HEAD_MARKER && generators[j] == 0) { // ignore the generator, if it is equivalent to one already seen
-	ngens++;
-	queue_init(&queue);
-	queue_put(&queue, j);
-	while((current = queue_get(&queue)) != -1) {
-	  if(generators[current] == 0) { // visit everyone only once
-	    generators[current] = ngens;
-	    for(int k = 0; k < rank; k++) {
-	      if(left_invariant[k])
+    if((~left_invariant & left_invariant_wanted) == 0 && (~right_invariant & right_invariant_wanted) == 0) {
+      ngens = 0;
+      memset(generators, 0, order*sizeof(int));
+      for(int j = 0; j < order; j++) {
+	if(level[j] == HEAD_MARKER && generators[j] == 0) { // ignore the generator, if it is equivalent to one already seen
+	  ngens++;
+	  queue_init(&queue);
+	  queue_put(&queue, j);
+	  while((current = queue_get(&queue)) != -1) {
+	    if(generators[current] == 0) { // visit everyone only once
+	      generators[current] = ngens;
+	      for(int k = 0; k < rank; k++) {
+		if(left_invariant & (1 << k))
 		queue_put(&queue, graph[current].left[k]);
-	      if(right_invariant[k])
-		queue_put(&queue, graph[current].right[k]);
+		if(right_invariant & (1 << k))
+		  queue_put(&queue, graph[current].right[k]);
+	      }
 	    }
 	  }
 	}
       }
-    }
 
-    if(nleft >= 2 && nright >= 2) {
       printf("left: ");
       for(int j = 0; j < rank; j++)
-	printf("%c", left_invariant[j] ? alphabet[j] : ' ');
+	printf("%c", left_invariant & (1 << j) ? alphabet[j] : ' ');
       printf(" right: ");
       for(int j = 0; j < rank; j++)
-	printf("%c", right_invariant[j] ? alphabet[j] : ' ');
+	printf("%c", right_invariant & (1 << j) ? alphabet[j] : ' ');
       printf(" generators: ");
 
       memset(seen, 0, order*sizeof(int));
@@ -190,8 +191,6 @@ int main(int argc, const char *argv[])
   free(graph);
   free(left);
   free(right);
-  free(right_invariant);
-  free(left_invariant);
   free(seen);
   free(generators);
   free(type.factors);
