@@ -227,7 +227,7 @@ void generate_coxeter_graph(semisimple_type_t type, int *result)
     }
   }
 
-  ERROR(element_count != order, "Somethink went wrong building the Coxeter group. Found %d elements, %d expected\n", element_count, order);
+  ERROR(element_count != order, "Something went wrong building the Coxeter group. Found %d elements, %d expected\n", element_count, order);
 
   /*
   for(int i = 0; i < order; i++) {

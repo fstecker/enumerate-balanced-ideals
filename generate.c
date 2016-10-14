@@ -75,7 +75,10 @@ int main(int argc, const char *argv[])
 
   fwrite(&type.n, sizeof(int), 1, stdout);
   fwrite(type.factors, sizeof(simple_type_t), type.n, stdout);
-  enumerate_balanced_thickenings(type, graph, alphabet, stdout);
+  long count = enumerate_balanced_thickenings(type, graph, alphabet, stdout);
+
+  fprintf(stderr, "\n");
+  fprintf(stderr, "Found %ld balanced thickenings\n\n", count);
 
   free(graph);
   free(left);
