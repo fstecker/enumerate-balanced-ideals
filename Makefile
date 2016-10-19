@@ -1,5 +1,5 @@
 HEADERS=coxeter.h thickenings.h queue.h
-OPTIONS=-O3 -m64 -flto -funroll-loops -std=gnu99
+OPTIONS=-O3 -m64 -march=native -flto -funroll-loops -std=gnu99 -pg
 
 all: generate process
 
