@@ -52,10 +52,7 @@ int main(int argc, const char *argv[])
 
   // print stuff
 
-  int hyperplane_count = 0;
-  for(int i = 0; i < order; i++)
-    if(graph[i].is_hyperplane_reflection)
-      hyperplane_count++;
+  int hyperplane_count = coxeter_hyperplanes(type);
 
   fprintf(stderr, "Rank: %d\t\tOrder: %d\t\tHyperplanes: %d\n", rank, order, hyperplane_count);
   fprintf(stderr, "\n");
