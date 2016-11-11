@@ -176,6 +176,37 @@ int coxeter_hyperplanes(semisimple_type_t type)
   return hyperplanes;
 }
 
+unsigned long opposition_involution(semisimple_type_t type, unsigned long theta)
+{
+  int offset = 0;
+  unsigned long result = 0;
+  for(int i = 0; i < type.n; i++) {
+    unsigned long current = (theta >> offset) & ((1 << type.factors[i].rank) - 1);
+    unsigned long iota_current;
+
+    if(type.factors[i].series == 'B' || type.factors[i].series == 'C' || type.factors[i].series == 'F' || type.factors[i].series == 'G') {
+      iota_current = current;
+    } else if(type.factors[i].series == 'A') {
+      iota_current = 0;
+      for(int j = 0; j < type.factors[i].rank; j++)
+	iota_current += ((current >> j) & 1) << (type.factors[i].rank - 1 - j);
+    } else if(type.factors[i].series == 'D') {
+      if(type.factors[i].rank % 2 == 0) {
+	iota_current = current;
+      } else {
+	ERROR(1, "The opposition involution for type %c%d is not yet implemented!\n", type.factors[i].series, type.factors[i].rank);
+      }
+    } else if(type.factors[i].series == 'E') {
+      ERROR(1, "The opposition involution for En is not yet implemented!\n");
+    }
+
+    result += iota_current << offset;
+    offset += type.factors[i].rank;
+  }
+
+  return result;
+}
+
 static void generate_starting_vector(int rank, gsl_matrix *schlaefli, gsl_vector *result)
 {
   gsl_matrix *schlaefliLU = gsl_matrix_alloc(rank, rank);

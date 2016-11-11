@@ -26,6 +26,60 @@ edgelist_t *edgelist_add(edgelist_t *list, int new, edgelist_t *storage, int *st
 
 int main(int argc, const char *argv[])
 {
+  unsigned long left_invariance = atoi(argv[2]);
+  unsigned long right_invariance = atoi(argv[3]);
+  semisimple_type_t type;
+  type.n = 1;
+  type.factors = (simple_type_t*)malloc(type.n*sizeof(simple_type_t));
+  type.factors[0].series = 'B';
+  type.factors[0].rank = atoi(argv[1]);
+
+  char alphabet[] = "abcdefghijklmnopqrstuvwxyz";
+  char buffer[1024], buffer2[1024];
+
+  node_t *graph;
+  int *leftbuf, *rightbuf;
+  edgelist_t *edgelists;
+  int *words;
+  int rank, order, hyperplanes, cosets;
+
+  // initialize
+
+  rank = coxeter_rank(type);
+  order = coxeter_order(type);
+  hyperplanes = coxeter_hyperplanes(type);
+
+  graph = (node_t*)malloc(order*sizeof(node_t));
+  leftbuf = (int*)malloc(order*rank*sizeof(int));
+  rightbuf = (int*)malloc(order*rank*sizeof(int));
+  edgelists = (edgelist_t*)malloc(4*order*hyperplanes*sizeof(edgelist_t));
+  words = (int*)malloc(order*hyperplanes*sizeof(int));
+
+  for(int i = 0; i < order; i++) {
+    graph[i].left = &leftbuf[rank*i];
+    graph[i].right = &rightbuf[rank*i];
+  }
+
+  // generate graph
+
+  cosets = prepare_simplified_graph(type, left_invariance, right_invariance, graph, edgelists, words);
+
+  // do something
+
+  fprintf(stderr, "There are %d double cosets.\n", cosets);
+
+  // cleanup
+
+  free(leftbuf);
+  free(rightbuf);
+  free(graph);
+  free(edgelists);
+  free(words);
+}
+
+/*
+int main(int argc, const char *argv[])
+{
   semisimple_type_t type;
   node_t *graph;
   int *leftbuf, *rightbuf;
@@ -245,3 +299,4 @@ int main(int argc, const char *argv[])
 
   return 0;
 }
+*/
