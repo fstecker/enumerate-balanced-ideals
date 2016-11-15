@@ -10,6 +10,9 @@
 #include "coxeter.h"
 #include "queue.h"
 
+#define BV_QWORD_RANK 10
+#include "bitvec.h"
+
 char *alphabetize(int *word, int len, const char *alphabet, char *buffer)
 {
   if(len == 0) {
@@ -69,7 +72,7 @@ void prepare_graph(semisimple_type_t type, node_t *graph)
 
   int *graph_data;
   node_t *graph_unsorted;
-  int *wordlength_order, *reverse_wordlength_order, *seen;
+  int *ordering, *reverse_ordering, *seen;
 
   // initialize
 
@@ -82,8 +85,8 @@ void prepare_graph(semisimple_type_t type, node_t *graph)
 
   graph_data = (int*)malloc(order*rank*sizeof(int));
   graph_unsorted = (node_t*)malloc(order*sizeof(node_t));
-  wordlength_order = (int*)malloc(order*sizeof(int));
-  reverse_wordlength_order = (int*)malloc(order*sizeof(int));
+  ordering = (int*)malloc(order*sizeof(int));
+  reverse_ordering = (int*)malloc(order*sizeof(int));
   seen = (int*)malloc(order*sizeof(int));
 
   for(int i = 0; i < order; i++) {
@@ -119,15 +122,15 @@ void prepare_graph(semisimple_type_t type, node_t *graph)
   // sort by wordlength
 
   for(int i = 0; i < order; i++)
-    wordlength_order[i] = i;
-  qsort_r(wordlength_order, order, sizeof(int), compare_wordlength, graph_unsorted); // so wordlength_order is a map new index -> old index
+    ordering[i] = i;
+  qsort_r(ordering, order, sizeof(int), compare_wordlength, graph_unsorted); // so ordering is a map new index -> old index
   for(int i = 0; i < order; i++)
-    reverse_wordlength_order[wordlength_order[i]] = i; // reverse_wordlength_order is a map old index -> new index
+    reverse_ordering[ordering[i]] = i; // reverse_ordering is a map old index -> new index
   for(int i = 0; i < order; i++) {
     // we have only set left and wordlength so far, so just copy these
-    graph[i].wordlength = graph_unsorted[wordlength_order[i]].wordlength;
+    graph[i].wordlength = graph_unsorted[ordering[i]].wordlength;
     for(int j = 0; j < rank; j++)
-      graph[i].left[j] = reverse_wordlength_order[graph_unsorted[wordlength_order[i]].left[j]]; // rewrite references
+      graph[i].left[j] = reverse_ordering[graph_unsorted[ordering[i]].left[j]]; // rewrite references
   }
 
   // find words
@@ -269,10 +272,37 @@ void prepare_graph(semisimple_type_t type, node_t *graph)
     }
   }
 
+  // additional sorting step to force opposite property (opposite of j is at n - j - 1)
+
+  for(int i = 0; i < order; i++)
+    reverse_ordering[i] = -1;
+  for(int i = 0, j = 0; i < order; i++) {  // i = old index, j = new index
+    if(reverse_ordering[i] == -1) {
+      reverse_ordering[i] = j;
+      ordering[j] = i;
+      reverse_ordering[graph[i].opposite] = order - j - 1;
+      ordering[order - j - 1] = graph[i].opposite;
+      j++;
+    }
+  }
+  memcpy(graph_unsorted, graph, order*sizeof(node_t));
+  for(int i = 0; i < order; i++) {
+    graph[i] = graph_unsorted[ordering[i]];
+    graph[i].opposite = reverse_ordering[graph[i].opposite];
+    for(int j = 0; j < rank; j++) {
+      graph[i].left[j] = reverse_ordering[graph[i].left[j]];
+      graph[i].right[j] = reverse_ordering[graph[i].right[j]];
+    }
+    for(edge = graph[i].bruhat_lower; edge; edge = edge->next)
+      edge->to = reverse_ordering[edge->to];
+    for(edge = graph[i].bruhat_higher; edge; edge = edge->next)
+      edge->to = reverse_ordering[edge->to];
+  }
+
   free(graph_data);
   free(graph_unsorted);
-  free(wordlength_order);
-  free(reverse_wordlength_order);
+  free(ordering);
+  free(reverse_ordering);
   free(seen);
 }
 
@@ -544,6 +574,8 @@ typedef struct {
   int printstep;
   const char *alphabet;
   FILE *outfile;
+  bitvec_t *principal_pos;
+  bitvec_t *principal_neg;
 } enumeration_info_t;
 
 // calculate transitive closure; that is, fill current_level in every spot which must be marked with the current head (but was not already marked before), and -current_level in every opposite spot (including opposite to the head)
@@ -608,6 +640,73 @@ static inline void output_thickening(const enumeration_info_t *info, signed char
   }
 }
 
+/* new algorithm description:
+
+   arguments: pos, neg, head (all readonly)
+
+   - newpos = union (principal_pos[head], pos)
+   - newneg = union (principal_neg[head], neg)
+   - intersection(newpos, newneg) == 0 ?
+   - no:
+   -   not slim, return
+   - yes:
+   -   unknown = neg(union(newpos, newneg))
+   -   unknown == 0 ?
+   -     yes:
+   -       balanced, count++, return
+   -     no:
+   -       for all newhead in (1s of unknown):
+   -         enumerate(newpos, newneg, newhead)
+
+   needed bitwise ops: union, intersection, negation, empty?, iteration of 1s
+
+   is there an sse op to find position of most/least significant 1?
+
+   how can we handle negatives right to head?!
+*/
+
+static long enumerate_tree(const enumeration_info_t *info, const bitvec_t *pos, const bitvec_t *neg, int head, int oldhead)
+{
+  bitvec_t newpos, newneg, known;
+  int newhead;
+  long count = 0;
+
+  bv_union(&info->principal_pos[head], pos, &newpos);
+  bv_union(&info->principal_neg[head], neg, &newneg);
+
+  for(int i = oldhead - 1; i > head; i--) {
+    bv_union(&info->principal_pos[info->size-1-i], &newpos, &newpos);
+    bv_union(&info->principal_neg[info->size-1-i], &newneg, &newneg);
+  }
+
+  if(!bv_disjoint(&newpos, &newneg))
+    return 0;
+
+  bv_union(&newpos, &newneg, &known);
+
+  if(bv_full(&known, info->size/2)) {
+    // found a balanced ideal
+
+    fprintf(stderr, "Found balanced ideal: ");
+    bv_print(stderr, &newpos, info->size/2);
+    fprintf(stderr, " ");
+    bv_print(stderr, &newneg, info->size/2);
+    fprintf(stderr, "\n");
+
+    return 1;
+  }
+
+  newhead = bv_last_zero_before(&known, head);
+  while(newhead >= 0) {
+    count += enumerate_tree(info, &newpos, &newneg, newhead, head);
+    newhead = bv_last_zero_before(&known, newhead);
+  }
+
+  return count;
+}
+
+/*
+
 static long enumerate_tree(const enumeration_info_t *info, signed char *level, int current_level, int head)
 {
   ERROR(current_level >= HEAD_MARKER, "HEAD_MARKER too small!\n");
@@ -649,6 +748,8 @@ static long enumerate_tree(const enumeration_info_t *info, signed char *level, i
   return count;
 }
 
+*/
+
 long enumerate_balanced_thickenings(semisimple_type_t type, node_t *graph, int size, const char *alphabet, FILE *outfile)
 {
   signed char *level;
@@ -656,6 +757,7 @@ long enumerate_balanced_thickenings(semisimple_type_t type, node_t *graph, int s
   enumeration_info_t info;
   queue_t queue;
   int current;
+  edgelist_t *edge;
 
   info.rank = coxeter_rank(type);
   info.order = coxeter_order(type);
@@ -674,13 +776,68 @@ long enumerate_balanced_thickenings(semisimple_type_t type, node_t *graph, int s
     if(graph[i].opposite == i)
       return 0;
 
-  level = (signed char*)malloc(info.size*sizeof(int));
-  memset(level, 0, info.size*sizeof(int));
+  if(info.size > 64*BV_QWORD_RANK)
+    return -1;
 
+  // generate principal ideals, needed bitvec operations: bv_clear, bv_set_bit, bv_get_bit
+  bitvec_t *principal_pos = (bitvec_t*)malloc(info.size*sizeof(bitvec_t));
+  bitvec_t *principal_neg = (bitvec_t*)malloc(info.size*sizeof(bitvec_t));
+  for(int i = 0; i < info.size; i++) {
+    bv_clear(&principal_pos[i]);
+    bv_clear(&principal_neg[i]);
+    bv_set_bit(&principal_pos[i], i);
+    bv_set_bit(&principal_neg[i], info.size - 1 - i);
+    queue_init(&queue);
+    queue_put(&queue, i);
+    while((current = queue_get(&queue)) != -1) {
+      for(edge = graph[current].bruhat_lower; edge; edge = edge->next)
+	if(!bv_get_bit(&principal_pos[i], edge->to)) {
+	  bv_set_bit(&principal_pos[i], edge->to);
+	  bv_set_bit(&principal_neg[i], info.size - 1 - edge->to);
+	  queue_put(&queue, edge->to);
+	}
+    }
+  }
+
+  // truncate them, as we only need the first info.size/2 elements
+  for(int i = 0; i < info.size; i++)
+    for(int j = info.size/2; j < info.size; j++) {
+      bv_clear_bit(&principal_pos[i], j);
+      bv_clear_bit(&principal_neg[i], j);
+    }
+
+  info.principal_pos = principal_pos;
+  info.principal_neg = principal_neg;
+
+  bitvec_t tmp;
+
+  for(int i = 0; i < info.size; i++) {
+    fprintf(stderr, "Principal ideal %2d: ", i);
+    bv_print(stderr, &principal_pos[i], info.size/2);
+    fprintf(stderr, " ");
+    bv_print(stderr, &principal_neg[i], info.size/2);
+    fprintf(stderr, " ");
+    bv_intersection(&principal_pos[i], &principal_neg[i], &tmp);
+    bv_print(stderr, &tmp, info.size/2);
+    fprintf(stderr, "\n");
+  }
+
+  // enumerate balanced ideals
+  bitvec_t pos, neg;
+  bv_clear(&pos);
+  bv_clear(&neg);
   for(int i = info.size - 1; i >= 0; i--)
-    count += enumerate_tree(&info, level, 1, i);
+    count += enumerate_tree(&info, &pos, &neg, i, info.size);
 
-  free(level);
+  /*  old algorithm:
+      level = (signed char*)malloc(info.size*sizeof(int));
+      memset(level, 0, info.size*sizeof(int));
+
+      for(int i = info.size - 1; i >= 0; i--)
+      count += enumerate_tree(&info, level, 1, i); */
+
+  free(principal_pos);
+  free(principal_neg);
 
   return count;
 }
