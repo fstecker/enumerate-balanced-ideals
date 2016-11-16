@@ -114,18 +114,17 @@ static inline int bv_get_bit(const bitvec_t *x, int k)
 static inline void bv_clear(bitvec_t *x)
 {
   int i;
-  for (i=0;i<BV_QWORD_RANK;i++) {
+  for (i=0;i<BV_QWORD_RANK;i++)
     x->v[i] = 0;
-  }
 }
 
 static inline int bv_is_zero(const bitvec_t *x)
 {
   int i;
-  for (i=0;i<BV_QWORD_RANK;i++) {
+  for (i=0;i<BV_QWORD_RANK;i++)
     if (x->v[i])
       return 0;
-  }
+
   return 1;
 }
 
@@ -189,39 +188,26 @@ static inline void bv_set_range(bitvec_t *x, int start, int end)
 // find least significant 0 bit starting from position start (included)
 static inline int bv_next_zero(const bitvec_t *x, int start)
 {
-  int position, i;
+  int position;
 
   position = ffsll(~(x->v[start/64] | FIRSTBITS(start % 64)));
 
-  if(position)   // found zero in same chunk?
-    return (start/64)%64 + position - 1;
+  if(position)
+    return (start/64)*64 + position - 1; // found zero in same chunk
 
-  for(i = start/64 + 1, position = 0; i < BV_QWORD_RANK && position == 0; i++)
+  for(int i = start/64 + 1; i < BV_QWORD_RANK; i++) {
     position = ffsll(~x->v[i]);
+    if(position) // found a 0
+      return i*64 + position - 1;
+  }
 
-  return position ? (i - 1)*64 + position - 1 : BV_QWORD_RANK;
+  return BV_QWORD_RANK; // found nothing
 }
 
-/* static inline int bv_lowest_bit_set(bitvec_t x) */
-/* { */
-/*   int i=0, k; */
-/*   for (i=0;i<BV_QWORD_RANK;i++) { */
-/*     if (k=ffsll((long long)x.v[i])) */
-/*         return 64*i + k - 1; */
-/*   } */
-/*   return -1; */
-/* } */
-
-/*  static inline int bv_lowest_bit_set(bitvec_t x) */
-/* { */
-/*   int k; */
-/*   for (k=0;k<BV_BIT_RANK;k++) { */
-/*     if (bv_get_bit(x,k)) */
-/*       return k; */
-/*   } */
-/*   return -1; */
-/* } */
-
-
+static inline void bv_copy(const bitvec_t *from, bitvec_t *to)
+{
+  for(int i = 0; i < BV_QWORD_RANK; i++)
+    to->v[i] = from->v[i];
+}
 
 #endif /* __BITVEC_H__ */
