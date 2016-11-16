@@ -27,6 +27,10 @@
 /* For _mm_popcnt_u64 */
 #include <x86intrin.h>
 
+// FIRSTBITS(n) only yields useful result when 0 <= n < 64
+#define FIRSTBITS(n) ((1l << (n)) - 1l)
+#define ALLBITS ((uint64_t)-1)
+
 typedef struct {
   uint64_t v[BV_QWORD_RANK];
 } bitvec_t;
@@ -129,6 +133,8 @@ static inline void bv_print(FILE *f, const bitvec_t *x, int len)
 {
   for(int i = 0; i < len; i++) {
     fputc(bv_get_bit(x, i) ? '1' : '0', f);
+    if(i % 64 == 63)
+      fputc('-',f);
   }
 }
 
@@ -161,22 +167,39 @@ static inline int bv_full(const bitvec_t *x, int len)
 {
   int i;
   for(i = 0; i < len/64; i++)
-    if(x->v[i] != (uint64_t)-1)
+    if(x->v[i] != ALLBITS)
       return 0;
 
-  return (x->v[i] & ((1<<(len%64))-1)) == ((1<<(len%64))-1);
+  return (x->v[i] & FIRSTBITS(len%64)) == FIRSTBITS(len%64);
 }
 
-// most sigificant set bit in bits 0...start-1
-static inline int bv_last_zero_before(const bitvec_t *x, int start)
+// set bits in range start...end (including start and excluding end)
+static inline void bv_set_range(bitvec_t *x, int start, int end)
 {
-  // naive implementation
-  int i;
-  for(i = start - 1; i >= 0; i--)
-    if(!bv_get_bit(x, i))
-      break;
+  if(start/64 == end/64)
+    x->v[start/64] |= ~FIRSTBITS(start % 64) & FIRSTBITS(end % 64);
+  else {
+    x->v[start/64] |= ~FIRSTBITS(start % 64);
+    for(int i = start/64 + 1; i < end/64; i++)
+      x->v[i] = ALLBITS;
+    x->v[end/64] |= FIRSTBITS(end % 64);
+  }
+}
 
-  return i;
+// find least significant 0 bit starting from position start (included)
+static inline int bv_next_zero(const bitvec_t *x, int start)
+{
+  int position, i;
+
+  position = ffsll(~(x->v[start/64] | FIRSTBITS(start % 64)));
+
+  if(position)   // found zero in same chunk?
+    return (start/64)%64 + position - 1;
+
+  for(i = start/64 + 1, position = 0; i < BV_QWORD_RANK && position == 0; i++)
+    position = ffsll(~x->v[i]);
+
+  return position ? (i - 1)*64 + position - 1 : BV_QWORD_RANK;
 }
 
 /* static inline int bv_lowest_bit_set(bitvec_t x) */

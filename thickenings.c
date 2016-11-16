@@ -665,19 +665,92 @@ static inline void output_thickening(const enumeration_info_t *info, signed char
    how can we handle negatives right to head?!
 */
 
+/*
+
+   ok this is screwed up, let's start over:
+
+   pos and neg are bitvectors of size info.size/2
+   they stand for the first (shortest) info.size/2 elements of the weyl group
+   the least siginficant bit is the identity
+
+   at the beginning they are cleared, meaning everything is undecided
+ */
+
+
+// enumerate all balanced ideals which contain everything in pos and everything strictly between known_until and next_neg, and which do not contain everything in neg, as well as next_neg
+// assuming all bits up to known_until are set either in pos or in neg, but not in both
+// returns number of found balanced ideals
+// next_neg can be info.size/2; in that case, everything between known_until and info.size/2 is required to be in the ideal, but it does not mean that next_neg is really not contained in the ideal
+// next_neg must be strictly greater than known_until, and less or equal to info.size/2
+static long enumerate_tree(const enumeration_info_t *info, const bitvec_t *pos, const bitvec_t *neg, int first_unknown, int next_neg)
+{
+  bitvec_t newpos, newneg, known;
+  int next_next_neg;
+  long count = 0;
+
+  // the omission of next_neg means inclusion of info->size - 1 - next_neg
+  // add its principal ideal to pos and the opposite to neg
+  if(next_neg != info->size/2) {
+    bv_union(&info->principal_pos[info->size - 1 - next_neg], pos, &newpos);
+    bv_union(&info->principal_neg[info->size - 1 - next_neg], neg, &newneg);
+  }
+
+  // add the range from first_unknown to next_neg to newpos
+  bv_set_range(&newpos, first_unknown, next_neg); // including the start, excluding end
+
+  bitvec_t test1, test2;
+  bv_print(stderr, &newpos, info->size/2);
+  fprintf(stderr, " ");
+  bv_print(stderr, &newneg, info->size/2);
+  fprintf(stderr, " ");
+  bv_union(&newpos, &newneg, &test1);
+  bv_print(stderr, &test1, info->size/2);
+  fprintf(stderr, " %d\n", bv_disjoint(&newpos, &newneg));
+
+
+  // check if this leads to any conflicts (equivalently, violates slimness)
+  if(!bv_disjoint(&newpos, &newneg))
+    return 0;
+
+  // what do we know so far?
+  bv_union(&newpos, &newneg, &known);
+
+  // do we know everything already? we have a balanced ideal then
+  if(bv_full(&known, info->size/2)) {
+    fprintf(stderr, "Found balanced ideal: ");
+    bv_print(stderr, &newpos, info->size/2);
+    fprintf(stderr, " ");
+    bv_print(stderr, &newneg, info->size/2);
+    fprintf(stderr, "\n");
+
+    return 1;
+  }
+
+  next_next_neg = next_neg;
+  while(next_next_neg < info->size/2) {
+    next_next_neg = bv_next_zero(&known, next_next_neg + 1); // this could return info->size/2, but that's fine for enumerate_tree
+    count += enumerate_tree(info, &newpos, &newneg, next_neg + 1, next_next_neg);
+  }
+}
+
+/*
 static long enumerate_tree(const enumeration_info_t *info, const bitvec_t *pos, const bitvec_t *neg, int head, int oldhead)
 {
   bitvec_t newpos, newneg, known;
   int newhead;
   long count = 0;
 
-  bv_union(&info->principal_pos[head], pos, &newpos);
-  bv_union(&info->principal_neg[head], neg, &newneg);
-
-  for(int i = oldhead - 1; i > head; i--) {
-    bv_union(&info->principal_pos[info->size-1-i], &newpos, &newpos);
-    bv_union(&info->principal_neg[info->size-1-i], &newneg, &newneg);
+  if(head < info->size/2) {
+    fprintf(stderr, "head is %d!\n", head);
   }
+
+  if(head != -1) {
+    bv_union(&info->principal_pos[head], pos, &newpos);
+    bv_union(&info->principal_neg[head], neg, &newneg);
+  }
+
+  for(int i = oldhead - 1; i > head && i >= info->size/2; i--)
+    bv_set_bit(&newpos, info->size - 1 - i);
 
   if(!bv_disjoint(&newpos, &newneg))
     return 0;
@@ -696,16 +769,16 @@ static long enumerate_tree(const enumeration_info_t *info, const bitvec_t *pos, 
     return 1;
   }
 
-  newhead = bv_last_zero_before(&known, head);
-  while(newhead >= 0) {
+  newhead = head;
+  while(newhead >= info->size/2) {
+    newhead = bv_last_zero_before(&known, newhead);  // this will return -1 at some point, which stands for the possibility that all remaining choices are "no"
     count += enumerate_tree(info, &newpos, &newneg, newhead, head);
-    newhead = bv_last_zero_before(&known, newhead);
   }
 
   return count;
 }
 
-/*
+
 
 static long enumerate_tree(const enumeration_info_t *info, signed char *level, int current_level, int head)
 {
@@ -822,19 +895,22 @@ long enumerate_balanced_thickenings(semisimple_type_t type, node_t *graph, int s
     fprintf(stderr, "\n");
   }
 
+  // test these functions a little
+  bitvec_t test;
+  bv_clear(&test);
+  bv_set_range(&test, 0, 4);
+  bv_print(stderr, &test, 200);
+  fprintf(stderr, " %d\n", bv_full(&test, 6));
+
+  // don't do enumeration
+  //  return count;
+
   // enumerate balanced ideals
   bitvec_t pos, neg;
   bv_clear(&pos);
   bv_clear(&neg);
-  for(int i = info.size - 1; i >= 0; i--)
-    count += enumerate_tree(&info, &pos, &neg, i, info.size);
-
-  /*  old algorithm:
-      level = (signed char*)malloc(info.size*sizeof(int));
-      memset(level, 0, info.size*sizeof(int));
-
-      for(int i = info.size - 1; i >= 0; i--)
-      count += enumerate_tree(&info, level, 1, i); */
+  for(int i = 0; i <= info.size/2; i++)
+    count += enumerate_tree(&info, &pos, &neg, 0, i);
 
   free(principal_pos);
   free(principal_neg);
