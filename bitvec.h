@@ -16,99 +16,39 @@
 #ifndef __BITVEC_H__
 #define __BITVEC_H__ 1
 
-// #define _GNU_SOURCE /* enable ffsll */
-// #include <string.h>
+#define _GNU_SOURCE
+#include <string.h>
 
 #include <inttypes.h>
 
 #include <stdio.h>
 #include <stdlib.h>
 
-/* For _mm_popcnt_u64 */
-#include <x86intrin.h>
-
 // FIRSTBITS(n) only yields useful result when 0 <= n < 64
-#define FIRSTBITS(n) ((1l << (n)) - 1l)
+#define BLOCKSIZE 64
+#define FIRSTBITS(n) (((uint64_t)1 << (n)) - 1l)
+#define BIT(n) (((uint64_t)1 << (n)))
 #define ALLBITS ((uint64_t)-1)
+#define BLOCK(n) ((n)/64)
+#define INDEX(n) ((n)%64)
 
 typedef struct {
   uint64_t v[BV_QWORD_RANK];
 } bitvec_t;
 
-/*
-static inline unsigned long bv_hash(bitvec_t S)
-{
-  unsigned long h = 5381;
-  int i,j;
-  uint8_t x;
-
-  for (i = 0; i < BV_QWORD_RANK*4; i++) {
-    x = (S.v[i/8] >> (8*(i % 8))) & 0xff;
-    h = ((h << 5) + h) ^ x;
-  }
-  return h;
-}
-
-static inline int bv_equal(bitvec_t x,bitvec_t y)
-{
-  int i;
-  for (i=0; i < BV_QWORD_RANK; i++) {
-    if (x.v[i] != y.v[i]) {
-      return 0;
-    }
-  }
-  return 1;
-  //  return ((x.v[0] == y.v[0]) && (x.v[1] == y.v[1]));
-}
-
-static inline void bv_difference(bitvec_t *pile, bitvec_t toremove)
-{
-  int i;
-  for (i=0; i < BV_QWORD_RANK; i++) {
-    pile->v[i] &= ~toremove.v[i];
-  }
-}
-*/
-
-/* /\* static inline *\/ int old_popcount64(uint64_t x) */
-/* { */
-/*   int i; */
-/*   for (i = 0; x; x >>= 1) { */
-/*     i += x & 1; */
-/*   } */
-/*   return i; */
-/* } */
-
-/*
-static inline int popcount64(uint64_t x)
-{
-  return _mm_popcnt_u64(x);
-}
-
-static inline int bv_popcount(bitvec_t x)
-{
-  int i;
-  int accum=0;
-  for (i=0; i<BV_QWORD_RANK; i++) {
-    accum += popcount64(x.v[i]);
-  }
-  return accum;
-}
-*/
-
 static inline void bv_clear_bit(bitvec_t *x, int k)
 {
-  x->v[k/64] &= ~((uint64_t)1 << (k % 64));
+  x->v[BLOCK(k)] &= ~BIT(INDEX(k));
 }
 
 static inline void bv_set_bit(bitvec_t *x, int k)
 {
-  x->v[k/64] |= ((uint64_t)1 << (k % 64));
+  x->v[BLOCK(k)] |= BIT(INDEX(k));
 }
 
 static inline int bv_get_bit(const bitvec_t *x, int k)
 {
-  return (x->v[k/64] >> (k % 64)) & 0x1;
+  return (x->v[BLOCK(k)] >> INDEX(k)) & 0x1;
 }
 
 static inline void bv_clear(bitvec_t *x)
@@ -132,8 +72,24 @@ static inline void bv_print(FILE *f, const bitvec_t *x, int len)
 {
   for(int i = 0; i < len; i++) {
     fputc(bv_get_bit(x, i) ? '1' : '0', f);
-    if(i % 64 == 63)
-      fputc('-',f);
+    //    if(i % BLOCKSIZE == BLOCKSIZE - 1)
+    //    fputc('-',f);
+  }
+}
+
+static inline void bv_print_nice(FILE *f, const bitvec_t *pos, const bitvec_t *neg, int special, int len)
+{
+  for(int i = 0; i < len; i++) {
+    if(i == special)
+      fputc('X', f);
+    else if(bv_get_bit(pos, i) && !bv_get_bit(neg, i))
+      fputc('1', f);
+    else if(!bv_get_bit(pos, i) && bv_get_bit(neg, i))
+      fputc('0', f);
+    else if(!bv_get_bit(pos, i) && !bv_get_bit(neg, i))
+      fputc(' ', f);
+    else
+      fputc('-', f);
   }
 }
 
@@ -165,23 +121,36 @@ static inline int bv_disjoint(const bitvec_t *x, const bitvec_t *y)
 static inline int bv_full(const bitvec_t *x, int len)
 {
   int i;
-  for(i = 0; i < len/64; i++)
+  for(i = 0; i < BLOCK(len); i++)
     if(x->v[i] != ALLBITS)
       return 0;
 
-  return (x->v[i] & FIRSTBITS(len%64)) == FIRSTBITS(len%64);
+  return (x->v[i] & FIRSTBITS(INDEX(len))) == FIRSTBITS(INDEX(len));
 }
 
 // set bits in range start...end (including start and excluding end)
 static inline void bv_set_range(bitvec_t *x, int start, int end)
 {
-  if(start/64 == end/64)
-    x->v[start/64] |= ~FIRSTBITS(start % 64) & FIRSTBITS(end % 64);
+  if(BLOCK(start) == BLOCK(end))
+    x->v[BLOCK(start)] |= ~FIRSTBITS(INDEX(start)) & FIRSTBITS(INDEX(end));
   else {
-    x->v[start/64] |= ~FIRSTBITS(start % 64);
-    for(int i = start/64 + 1; i < end/64; i++)
+    x->v[BLOCK(start)] |= ~FIRSTBITS(INDEX(start));
+    for(int i = BLOCK(start) + 1; i < BLOCK(end); i++)
       x->v[i] = ALLBITS;
-    x->v[end/64] |= FIRSTBITS(end % 64);
+    x->v[BLOCK(end)] |= FIRSTBITS(INDEX(end));
+  }
+}
+
+// set bits in range start...end (including start and excluding end), except if they are set in mask
+static inline void bv_set_range_except(bitvec_t *x, const bitvec_t *mask, int start, int end)
+{
+  if(BLOCK(start) == BLOCK(end))
+    x->v[BLOCK(start)] |= ~FIRSTBITS(INDEX(start)) & FIRSTBITS(INDEX(end)) & ~mask->v[BLOCK(start)];
+  else {
+    x->v[BLOCK(start)] |= ~FIRSTBITS(INDEX(start)) & ~mask->v[BLOCK(start)];
+    for(int i = BLOCK(start) + 1; i < BLOCK(end); i++)
+      x->v[i] |= ~mask->v[i];
+    x->v[BLOCK(end)] |= FIRSTBITS(INDEX(end)) & ~mask->v[BLOCK(end)];
   }
 }
 
@@ -190,15 +159,15 @@ static inline int bv_next_zero(const bitvec_t *x, int start)
 {
   int position;
 
-  position = ffsll(~(x->v[start/64] | FIRSTBITS(start % 64)));
+  position = ffsll(~(x->v[BLOCK(start)] | FIRSTBITS(INDEX(start))));
 
   if(position)
-    return (start/64)*64 + position - 1; // found zero in same chunk
+    return BLOCK(start)*BLOCKSIZE + position - 1; // found zero in same chunk
 
-  for(int i = start/64 + 1; i < BV_QWORD_RANK; i++) {
+  for(int i = BLOCK(start) + 1; i < BV_QWORD_RANK; i++) {
     position = ffsll(~x->v[i]);
     if(position) // found a 0
-      return i*64 + position - 1;
+      return i*BLOCKSIZE + position - 1;
   }
 
   return BV_QWORD_RANK; // found nothing

@@ -1,6 +1,6 @@
 HEADERS=coxeter.h thickenings.h queue.h bitvec.h
-#OPTIONS=-O3 -m64 -march=native -flto -funroll-loops -std=gnu99
-OPTIONS=-m64 -march=native -O0 -g -std=gnu99
+OPTIONS=-O3 -m64 -march=native -flto -funroll-loops -std=gnu99 -Winline
+#OPTIONS=-m64 -march=native -O0 -g -std=gnu99
 #OPTIONS=-O3 -m64 -march=native -funroll-loops -fno-inline -std=gnu99 -pg
 
 all: generate process
