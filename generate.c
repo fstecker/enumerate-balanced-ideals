@@ -1,9 +1,20 @@
-#include <string.h>
-#include <stdio.h>
-
+#include "thickenings.h"
 #include "coxeter.h"
 #include "queue.h"
-#include "thickenings.h"
+
+#include <strings.h>
+#include <stdio.h>
+
+void balanced_thickening_callback(const bitvec_t *pos, int size, void *data)
+{
+  static long totcount = 0;
+
+  if((++totcount) % 100000000 == 0) {
+    fprintf(stderr, "Found balanced ideal: ");
+    bv_print(stderr, pos, size/2);
+    fprintf(stderr, "\n");
+  }
+}
 
 int main(int argc, const char *argv[])
 {
@@ -63,6 +74,8 @@ int main(int argc, const char *argv[])
 
   fprintf(stderr, "Rank: %d\tOrder: %d\tPositive Roots: %d\tCosets: %d\n", rank, order, hyperplanes, cosets);
   fprintf(stderr, "\n");
+
+  /*
   fprintf(stderr, "Shortest coset representatives: \n");
   for(int i = 0, wl = 0; i < cosets; i++) {
     if(i == 0) {
@@ -74,6 +87,7 @@ int main(int argc, const char *argv[])
       fprintf(stderr, "%s ", alphabetize(graph[i].word, graph[i].wordlength, alphabet, string_buffer1));
   }
   fprintf(stderr, "\n\n");
+  */
 
   fixpoints = 0;
   for(int i = 0; i < cosets; i++)
@@ -88,14 +102,12 @@ int main(int argc, const char *argv[])
   if(fixpoints > 0) {
     fprintf(stderr, "\n\n");
   } else {
-
-    // enumerate balanced thickenings
     fwrite(&type.n, sizeof(int), 1, stdout);
     fwrite(type.factors, sizeof(simple_type_t), type.n, stdout);
     fwrite(&left_invariance, sizeof(unsigned long), type.n, stdout);
     fwrite(&right_invariance, sizeof(unsigned long), type.n, stdout);
 
-    long count = enumerate_balanced_thickenings(type, graph, cosets, alphabet, stdout);
+    long count = enumerate_balanced_thickenings(graph, cosets, balanced_thickening_callback, (void*)0);
 
     fprintf(stderr, "Found %ld balanced thickenings\n\n", count);
   }

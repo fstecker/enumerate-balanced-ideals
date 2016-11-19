@@ -12,11 +12,9 @@
  * See the file LICENSE for details.
  ********************************************************************/
 
-
 #ifndef __BITVEC_H__
 #define __BITVEC_H__ 1
 
-#define _GNU_SOURCE
 #include <string.h>
 
 #include <inttypes.h>
