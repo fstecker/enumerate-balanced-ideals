@@ -3,7 +3,7 @@
 #include <sys/stat.h>
 
 #include "thickenings.h"
-#include "coxeter.h"
+#include "weyl.h"
 #include "queue.h"
 
 int main(int argc, const char *argv[])
@@ -35,7 +35,7 @@ int main(int argc, const char *argv[])
   fread(&left_invariance, sizeof(simple_type_t), type.n, infile);
   fread(&right_invariance, sizeof(simple_type_t), type.n, infile);
 
-  rank = coxeter_rank(type);
+  rank = weyl_rank(type);
   graph = graph_alloc(type);
   cosets = prepare_simplified_graph(type, left_invariance, right_invariance, graph);
 

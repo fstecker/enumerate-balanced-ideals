@@ -1,5 +1,5 @@
 #include "thickenings.h"
-#include "coxeter.h"
+#include "weyl.h"
 #include "queue.h"
 
 #include <strings.h>
@@ -64,13 +64,13 @@ int main(int argc, const char *argv[])
   graph = graph_alloc(type);
   cosets = prepare_simplified_graph(type, left_invariance, right_invariance, graph);
 
-  ERROR(cosets < 0, "The left invariance is not preserved by the opposition involution: %d %d!\n", left_invariance, opposition_involution(type, left_invariance));
+  ERROR(cosets < 0, "The left invariance is not preserved by the opposition involution!\n");
 
   // print stuff
 
-  rank = coxeter_rank(type);                // number of simple roots
-  order = coxeter_order(type);              // number of Weyl group elements
-  hyperplanes = coxeter_hyperplanes(type);  // number of positive roots
+  rank = weyl_rank(type);                // number of simple roots
+  order = weyl_order(type);              // number of Weyl group elements
+  hyperplanes = weyl_hyperplanes(type);  // number of positive roots
 
   fprintf(stderr, "Rank: %d\tOrder: %d\tPositive Roots: %d\tCosets: %d\n", rank, order, hyperplanes, cosets);
   fprintf(stderr, "\n");
