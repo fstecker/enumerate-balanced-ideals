@@ -107,6 +107,14 @@ static inline void bv_intersection(const bitvec_t *x, const bitvec_t *y, bitvec_
   }
 }
 
+static inline void bv_difference(const bitvec_t *x, const bitvec_t *y, bitvec_t *result)
+{
+  int i;
+  for (i=0; i < BV_QWORD_RANK; i++) {
+    result->v[i] = x->v[i] & ~y->v[i];
+  }
+}
+
 static inline int bv_disjoint(const bitvec_t *x, const bitvec_t *y)
 {
   for(int i = 0; i < BV_QWORD_RANK; i++)
