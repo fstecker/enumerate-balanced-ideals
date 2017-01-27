@@ -9,20 +9,27 @@ char stringbuffer[100];
 char stringbuffer2[100];
 
 typedef struct {
-  node_t *graph;
-  int cosets;
+  doublequotient_t *dq;
   int rank;
   int order;
-  int hyperplanes;
-  semisimple_type_t type;
-  unsigned long left_invariance;
-  unsigned long right_invariance;
-  const char *alphabet;
+  int positive;
   int *buffer;
   int level;
 } info_t;
 
-int shorten(int i, unsigned long left, unsigned long right, node_t *graph, int rank)
+static char* alphabetize(weylgroup_element_t *e, char *str)
+{
+  if(e->wordlength == 0)
+    sprintf(str, "1");
+  else
+    for(int j = 0; j < e->wordlength; j++)
+      sprintf(str, "%c", e->word[j] + 'a');
+
+  return str;
+}
+
+/*
+int shorten(int i, unsigned long left, unsigned long right, doublequotient_t *dq, int rank)
 {
   int other, shorter = i;
   do {
@@ -41,6 +48,7 @@ int shorten(int i, unsigned long left, unsigned long right, node_t *graph, int r
 
   return shorter;
 }
+*/
 
 void balanced_thickening_callback(const bitvec_t *pos, int size, void *data)
 {
@@ -57,8 +65,8 @@ void balanced_thickening_callback(const bitvec_t *pos, int size, void *data)
     for(int i = 0; i < size; i++) {
       bit1 = i < size/2 ? bv_get_bit(pos, i) : !bv_get_bit(pos, size - 1 - i);
       for(int j = 0; j < info->rank; j++) {
-	left = info->graph[i].left[j];
-	right = info->graph[i].right[j];
+	left = info->dq->cosets[i].min->left[j]->coset - info->dq->cosets;
+	right = info->dq->cosets[i].min->right[j]->coset - info->dq->cosets;
 	bit2left = left < size/2 ? bv_get_bit(pos, left) : !bv_get_bit(pos, size - 1 - left);
 	bit2right = right < size/2 ? bv_get_bit(pos, right) : !bv_get_bit(pos, size - 1 - right);
 	if(bit1 != bit2left)
@@ -70,15 +78,16 @@ void balanced_thickening_callback(const bitvec_t *pos, int size, void *data)
 
     printf("%4d left: ", totcount++);
     for(int j = 0; j < info->rank; j++)
-      printf("%c", left_invariance & (1 << j) ? info->alphabet[j] : ' ');
+      printf("%c", left_invariance & (1 << j) ? j + 'a' : ' ');
     printf(" right: ");
     for(int j = 0; j < info->rank; j++)
-      printf("%c", right_invariance & (1 << j) ? info->alphabet[j] : ' ');
+      printf("%c", right_invariance & (1 << j) ? j + 'a' : ' ');
 
+    /*
     if(info->buffer) {
       printf(" generators:");
       queue_t queue;
-      int current, left, right, shortest;
+      int cur, left, right;
       int *buffer = info->buffer;
 
       for(int i = 0; i < size/2; i++) {
@@ -87,32 +96,30 @@ void balanced_thickening_callback(const bitvec_t *pos, int size, void *data)
       }
       for(int i = size-1; i >= 0; i--) {
 	if(buffer[i]) {
-	  int shortest = shorten(i, left_invariance, right_invariance, info->graph, info-> rank);
-	  printf(" %s", alphabetize(info->graph[shortest].word,
-				    info->graph[shortest].wordlength,
-				    info->alphabet,
-				    stringbuffer));
+	  weylgroup_element_t *shortest = shorten(i, left_invariance, right_invariance, info->dq);
+	  printf(" %s", alphabetize(shortest, stringbuffer));
 	  buffer[i] = 0;
 	  queue_init(&queue);
 	  queue_put(&queue, i);
-	  while((current = queue_get(&queue)) != -1) {
-	    for(edgelist_t *edge = info->graph[current].bruhat_lower; edge != (edgelist_t*)0; edge = edge->next) {
-	      if(buffer[edge->to]) {
-		buffer[edge->to] = 0;
-		queue_put(&queue, edge->to);
+	  while((cur = queue_get(&queue)) != -1) {
+	    for(doublecoset_list_t *current = info->dq->coset[cur].bruhat_lower; current; current = current->next) {
+	      int idx = current->to - info->dq->cosets;
+	      if(buffer[idx]) {
+		buffer[idx] = 0;
+		queue_put(&queue, idx);
 	      }
 	    }
 	    for(int j = 0; j < info->rank; j++) {
-	      left = info->graph[current].left[j];
+	      left = info->dq->coset[cur].min.left[j] - info->dq->cosets;
 	      if(left_invariance & (1 << j) &&
-		 info->graph[left].wordlength < info->graph[current].wordlength &&
+		 info->graph[left].wordlength < info->graph[cur].wordlength &&
 		 buffer[left]) {
 		buffer[left] = 0;
 		queue_put(&queue, left);
 	      }
-	      right = info->graph[current].left[j];
+	      right = info->graph[cur].left[j];
 	      if(right_invariance & (1 << j) &&
-		 info->graph[right].wordlength < info->graph[current].wordlength &&
+		 info->graph[right].wordlength < info->graph[cur].wordlength &&
 		 buffer[right]) {
 		buffer[right] = 0;
 		queue_put(&queue, right);
@@ -132,6 +139,7 @@ void balanced_thickening_callback(const bitvec_t *pos, int size, void *data)
 	printf("]");
       }
     }
+    */
 
     printf("\n");
   }
@@ -151,12 +159,11 @@ int main(int argc, const char *argv[])
 {
   semisimple_type_t type;
   unsigned long right_invariance, left_invariance;
-  int rank, order, hyperplanes, cosets;
+  int rank, order, positive;
   int fixpoints;
 
-  node_t *graph;
+  doublequotient_t *dq;
 
-  char string_buffer1[1000];
   const char *alphabet = "abcdefghijklmnopqrstuvwxyz";
 
   // read arguments
@@ -190,10 +197,7 @@ int main(int argc, const char *argv[])
 
   // generate graph
 
-  graph = graph_alloc(type);
-  cosets = prepare_simplified_graph(type, left_invariance, right_invariance, graph);
-
-  ERROR(cosets < 0, "The left invariance is not preserved by the opposition involution!\n");
+  dq = weyl_generate_bruhat(type, left_invariance, right_invariance);
 
   // print stuff
 
@@ -203,7 +207,7 @@ int main(int argc, const char *argv[])
 
   rank = weyl_rank(type);                // number of simple roots
   order = weyl_order(type);              // number of Weyl group elements
-  hyperplanes = weyl_hyperplanes(type);  // number of positive roots
+  positive = weyl_positive(type);        // number of positive roots
 
   if(output_level >= 1) {
     if(left_invariance) {
@@ -226,59 +230,48 @@ int main(int argc, const char *argv[])
     }
     fprintf(stdout, "\n");
 
-    fprintf(stdout, "Rank: %d\tOrder: %d\tPositive Roots: %d\tCosets: %d\n\n", rank, order, hyperplanes, cosets);
+    fprintf(stdout, "Rank: %d\tOrder: %d\tPositive Roots: %d\tCosets: %d\n\n", rank, order, positive, dq->count);
   }
 
   if(output_level >= 3) {
     fprintf(stdout, "Shortest coset representatives: \n");
-    for(int i = 0, wl = 0; i < cosets; i++) {
-      if(i == 0) {
-	fprintf(stdout, "1");
-      } else if(graph[i].wordlength > wl) {
-	fprintf(stdout, "\n%s ", alphabetize(graph[i].word, graph[i].wordlength, alphabet, string_buffer1));
-	wl = graph[i].wordlength;
-      } else
-	fprintf(stdout, "%s ", alphabetize(graph[i].word, graph[i].wordlength, alphabet, string_buffer1));
+    for(int i = 0, wl = 0; i < dq->count; i++) {
+      if(dq->cosets[i].min->wordlength > wl) {
+	printf("\n");
+	wl = dq->cosets[i].min->wordlength;
+      }
+      fprintf(stdout, "\n%s ", alphabetize(dq->cosets[i].min, stringbuffer));
     }
     fprintf(stdout, "\n\n");
   }
 
   if(output_level >= 4) {
-    edgelist_t *edge;
     fprintf(stdout, "Bruhat order in graphviz format:\n");
     fprintf(stdout, "digraph test123 {\n");
-    for(int i = 0; i < cosets; i++) {
-      edge = graph[i].bruhat_lower;
-      while(edge) {
+    for(int i = 0; i < dq->count; i++)
+      for(doublecoset_list_t *current = dq->cosets[i].bruhat_lower; current; current = current->next)
 	fprintf(stdout, "%s -> %s;\n",
-		alphabetize(graph[i].word, graph[i].wordlength, alphabet, stringbuffer),
-		alphabetize(graph[edge->to].word, graph[edge->to].wordlength, alphabet, stringbuffer2));
-
-	edge = edge->next;
-      }
-    }
+		alphabetize(dq->cosets[i].min, stringbuffer),
+		alphabetize(current->to->min, stringbuffer2));
     fprintf(stdout, "}\n\n");
   }
 
   if(output_level >= 4) {
     fprintf(stdout, "Opposites:\n");
-    for(int i = 0; i < cosets; i++) {
+    for(int i = 0; i < dq->count; i++)
       fprintf(stdout, "%s <-> %s\n",
-	      alphabetize(graph[i].word, graph[i].wordlength, alphabet, stringbuffer),
-	      alphabetize(graph[graph[i].opposite].word, graph[graph[i].opposite].wordlength, alphabet, stringbuffer2));
-
-    }
+	      alphabetize(dq->cosets[i].min, stringbuffer),
+	      alphabetize(dq->cosets[i].opposite->min, stringbuffer2));
     fprintf(stdout, "\n");
   }
 
   fixpoints = 0;
-  for(int i = 0; i < cosets; i++)
-    if(graph[i].opposite == i) {
+  for(int i = 0; i < dq->count; i++)
+    if(dq->cosets[i].opposite == &dq->cosets[i]) {
       if(output_level >= 1) {
 	if(fixpoints == 0)
-	  fprintf(stdout, "No thickenings since the longest element fixes the following cosets: %s", alphabetize(graph[i].word, graph[i].wordlength, alphabet, string_buffer1));
-	else
-	  fprintf(stdout, " %s", alphabetize(graph[i].word, graph[i].wordlength, alphabet, string_buffer1));
+	  fprintf(stdout, "No thickenings since the longest element fixes the following cosets:");
+	fprintf(stdout, " %s", alphabetize(dq->cosets[i].min, stringbuffer));
       }
       fixpoints++;
     }
@@ -287,37 +280,31 @@ int main(int argc, const char *argv[])
 
 
   if(!fixpoints) {
-    int *buffer = (int*)malloc(cosets*sizeof(int));
+    int *buffer = (int*)malloc(dq->count*sizeof(int));
 
     info_t info;
-    info.graph = graph;
-    info.cosets = cosets;
-    info.rank = rank;
-    info.order = order;
-    info.hyperplanes = hyperplanes;
-    info.type = type;
-    info.left_invariance = left_invariance;
-    info.right_invariance = right_invariance;
-    info.alphabet = alphabet;
+    info.dq = dq;
+    info.rank = weyl_rank(type);
+    info.order = weyl_order(type);
+    info.positive = weyl_positive(type);
     info.buffer = buffer;
     info.level = output_level;
 
     long count;
     if(output_level >= 2) {
       fprintf(stdout, "Balanced ideals:\n", count);
-      count = enumerate_balanced_thickenings(graph, cosets, balanced_thickening_callback, &info);
+      count = enumerate_balanced_thickenings(dq, balanced_thickening_callback, &info);
       fprintf(stdout, "\n", count);
     } else {
       long outputcount = 0;
-      count = enumerate_balanced_thickenings(graph, cosets, balanced_thickening_simple_callback, &outputcount);
+      count = enumerate_balanced_thickenings(dq, balanced_thickening_simple_callback, &outputcount);
     }
-
 
     if(output_level >= 1)
       fprintf(stdout, "Found %ld balanced ideal%s\n", count, count == 1 ? "" : "s");
   }
 
-  graph_free(type, graph);
+  weyl_destroy_bruhat(dq);
   free(type.factors);
 
   return 0;
