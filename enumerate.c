@@ -242,7 +242,7 @@ int main(int argc, const char *argv[])
 	printf("\n");
 	wl = dq->cosets[i].min->wordlength;
       }
-      fprintf(stdout, "\n%s ", alphabetize(dq->cosets[i].min, stringbuffer));
+      fprintf(stdout, "%s ", alphabetize(dq->cosets[i].min, stringbuffer));
     }
     fprintf(stdout, "\n\n");
   }
