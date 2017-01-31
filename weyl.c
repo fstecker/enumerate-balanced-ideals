@@ -452,7 +452,7 @@ void weyl_cartan_matrix(semisimple_type_t type, int *m)
       A[1][3] = A[3][1] = -1;
       break;
     case 'F':
-      A[3][2] = -2;
+      A[2][1] = -2;
       break;
     case 'G':
       A[1][0] = -3;
