@@ -85,6 +85,11 @@ void balanced_thickening_callback(const bitvec_t *pos, int size, void *data)
     for(int j = 0; j < info->rank; j++)
       printf("%c", right_invariance & (1 << j) ? j + 'a' : ' ');
 
+    if(info->buffer) {
+      printf(" set: ");
+      bv_print(stdout, pos, size/2);
+    }
+
     /*
     if(info->buffer) {
       printf(" generators:");
