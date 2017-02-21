@@ -67,8 +67,8 @@ void balanced_thickening_callback(const bitvec_t *pos, int size, void *data)
     for(int i = 0; i < size; i++) {
       bit1 = i < size/2 ? bv_get_bit(pos, i) : !bv_get_bit(pos, size - 1 - i);
       for(int j = 0; j < info->rank; j++) {
-	left = info->dq->cosets[i].min->left[j]->coset - info->dq->cosets;
-	right = info->dq->cosets[i].min->right[j]->coset - info->dq->cosets;
+	left = info->dq->cosets[i].min->left[j]->coset->index;
+	right = info->dq->cosets[i].min->right[j]->coset->index;
 	bit2left = left < size/2 ? bv_get_bit(pos, left) : !bv_get_bit(pos, size - 1 - left);
 	bit2right = right < size/2 ? bv_get_bit(pos, right) : !bv_get_bit(pos, size - 1 - right);
 	if(bit1 != bit2left)
