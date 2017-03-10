@@ -90,6 +90,18 @@ void balanced_thickening_callback(const bitvec_t *pos, int size, void *data)
       bv_print(stdout, pos, size/2);
     }
 
+    int max_length = 0;
+    for(int i = 0; i < size/2; i++) {
+      if(bv_get_bit(pos, i)) {
+	if(info->dq->cosets[i].max->wordlength > max_length)
+	  max_length = info->dq->cosets[i].max->wordlength;
+      } else {
+	if(info->dq->cosets[size-i-1].max->wordlength > max_length)
+	  max_length = info->dq->cosets[size-i-1].max->wordlength;
+      }
+    }
+    printf(" max length: %d", max_length);
+
     /*
     if(info->buffer) {
       printf(" generators:");
@@ -247,7 +259,7 @@ int main(int argc, const char *argv[])
 	printf("\n");
 	wl = dq->cosets[i].min->wordlength;
       }
-      fprintf(stdout, "%s ", alphabetize(dq->cosets[i].min, stringbuffer));
+      fprintf(stdout, "%s(%d) ", alphabetize(dq->cosets[i].min, stringbuffer), dq->cosets[i].max->wordlength);
     }
     fprintf(stdout, "\n\n");
   }
