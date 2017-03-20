@@ -52,12 +52,12 @@ int shorten(int i, unsigned long left, unsigned long right, doublequotient_t *dq
 }
 */
 
-void balanced_thickening_callback(const bitvec_t *pos, int size, void *data)
+void balanced_thickening_callback(const bitvec_t *pos, int size, const enumeration_info_t *ei)
 {
   static long totcount = 0;
 
-  if(data) {
-    info_t *info = (info_t*)data;
+  if(ei->callback_data) {
+    info_t *info = (info_t*)ei->callback_data;
 
     unsigned long right_invariance = FIRSTBITS(info->rank);
     unsigned long left_invariance = FIRSTBITS(info->rank);
@@ -86,8 +86,36 @@ void balanced_thickening_callback(const bitvec_t *pos, int size, void *data)
       printf("%c", right_invariance & (1 << j) ? j + 'a' : ' ');
 
     if(info->buffer) {
-      printf(" set: ");
-      bv_print(stdout, pos, size/2);
+      bitvec_t low, high;
+      bv_copy(pos, &low);
+      bv_negate(pos, &high);
+
+      //      printf(" set: ");
+      //      bv_print(stdout, &low, size/2);
+      //      printf(" ");
+      //      bv_print(stdout, &high, size/2);
+
+      printf(" gen: ");
+
+
+      for(int i = 0; i < size/2; i++) {
+	if(!bv_get_bit(&high, i))
+	  continue;
+
+	printf("%s ", alphabetize(info->dq->cosets[size-1-i].min, stringbuffer));
+
+	bv_difference(&high, &ei->principal_neg[size-1-i], &high);
+	bv_difference(&low,  &ei->principal_pos[size-1-i], &low);
+      }
+
+      for(int i = size/2 - 1; i >= 0; i--) {
+	if(!bv_get_bit(&low, i))
+	  continue;
+
+	printf("%s ", alphabetize(info->dq->cosets[i].min, stringbuffer));
+
+	bv_difference(&low, &ei->principal_pos[i], &low);
+      }
     }
 
     int max_length = 0;
@@ -100,7 +128,7 @@ void balanced_thickening_callback(const bitvec_t *pos, int size, void *data)
 	  max_length = info->dq->cosets[size-i-1].max->wordlength;
       }
     }
-    printf(" max length: %d", max_length);
+    //    printf(" max length: %d", max_length);
 
     /*
     if(info->buffer) {
@@ -164,9 +192,9 @@ void balanced_thickening_callback(const bitvec_t *pos, int size, void *data)
   }
 }
 
-void balanced_thickening_simple_callback(const bitvec_t *pos, int size, void *data)
+void balanced_thickening_simple_callback(const bitvec_t *pos, int size, const enumeration_info_t *ei)
 {
-  long *count = (long*)data;
+  long *count = (long*)ei->callback_data;
 
   if((++(*count)) % 100000000 == 0) {
     bv_print(stderr, pos, size/2);
@@ -259,7 +287,8 @@ int main(int argc, const char *argv[])
 	printf("\n");
 	wl = dq->cosets[i].min->wordlength;
       }
-      fprintf(stdout, "%s(%d) ", alphabetize(dq->cosets[i].min, stringbuffer), dq->cosets[i].max->wordlength);
+      //      fprintf(stdout, "%s(%d) ", alphabetize(dq->cosets[i].min, stringbuffer), dq->cosets[i].max->wordlength);
+      fprintf(stdout, "%s ", alphabetize(dq->cosets[i].min, stringbuffer));
     }
     fprintf(stdout, "\n\n");
   }
@@ -289,7 +318,7 @@ int main(int argc, const char *argv[])
     if(dq->cosets[i].opposite == &dq->cosets[i]) {
       if(output_level >= 1) {
 	if(fixpoints == 0)
-	  fprintf(stdout, "No thickenings since the longest element fixes the following cosets:");
+	  fprintf(stdout, "No balanced ideals since the longest element fixes the following cosets:");
 	fprintf(stdout, " %s", alphabetize(dq->cosets[i].min, stringbuffer));
       }
       fixpoints++;

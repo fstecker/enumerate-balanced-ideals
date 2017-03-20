@@ -176,13 +176,19 @@ static inline int bv_next_zero(const bitvec_t *x, int start)
       return i*BLOCKSIZE + position - 1;
   }
 
-  return BV_QWORD_RANK; // found nothing
+  return BV_QWORD_RANK*BLOCKSIZE; // found nothing
 }
 
 static inline void bv_copy(const bitvec_t *from, bitvec_t *to)
 {
   for(int i = 0; i < BV_QWORD_RANK; i++)
     to->v[i] = from->v[i];
+}
+
+static inline void bv_negate(const bitvec_t *from, bitvec_t *to)
+{
+  for(int i = 0; i < BV_QWORD_RANK; i++)
+    to->v[i] = ~from->v[i];
 }
 
 #endif /* __BITVEC_H__ */
