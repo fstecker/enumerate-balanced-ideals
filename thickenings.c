@@ -163,9 +163,8 @@ long enumerate_balanced_thickenings(doublequotient_t *dq, enumeration_callback c
     if(dq->cosets[i].opposite->min->id == dq->cosets[i].min->id)
       return 0;
 
-  // we can only handle bitvectors up to 64*BV_QWORD_RANK bits, but we only store half of the weyl group
-  if(info.size > 128*BV_QWORD_RANK)
-    return -1;
+  // we can only handle bitvectors up to BV_BLOCKSIZE*BV_RANK bits, but we only store half of the weyl group
+  ERROR(info.size > 2*BV_BLOCKSIZE*BV_RANK, "We can handle at most %d cosets. Increase BV_RANK if more is needed.\n", 2*BV_BLOCKSIZE*BV_RANK);
 
   generate_principal_ideals(dq, info.principal_pos, info.principal_neg, info.principal_is_slim);
 

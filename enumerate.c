@@ -338,11 +338,13 @@ int main(int argc, const char *argv[])
     info.buffer = buffer;
     info.level = output_level;
 
+    ERROR(dq->count > 2*BV_BLOCKSIZE*BV_RANK, "We can handle at most %d cosets. Increase BV_RANK if more is needed.\n", 2*BV_BLOCKSIZE*BV_RANK);
+
     long count;
     if(output_level >= 2) {
-      fprintf(stdout, "Balanced ideals:\n", count);
+      fprintf(stdout, "Balanced ideals:\n");
       count = enumerate_balanced_thickenings(dq, balanced_thickening_callback, &info);
-      fprintf(stdout, "\n", count);
+      fprintf(stdout, "\n");
     } else {
       long outputcount = 0;
       count = enumerate_balanced_thickenings(dq, balanced_thickening_simple_callback, &outputcount);

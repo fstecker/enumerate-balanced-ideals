@@ -1,7 +1,6 @@
 #ifndef THICKENINGS_H
 #define THICKENINGS_H
 
-#define BV_QWORD_RANK 10
 #include "bitvec.h"
 #include "weyl.h"
 
