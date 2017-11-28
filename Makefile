@@ -12,7 +12,7 @@ enumerate: enumerate.o weyl.o thickenings.o
 	gcc $(OPTIONS) -o enumerate enumerate.o thickenings.o weyl.o
 
 idealbounds: idealbounds.o weyl.o
-	gcc $(OPTIONS) -o idealbounds idealbouds.o weyl.o
+	gcc $(OPTIONS) -o idealbounds idealbounds.o weyl.o
 
 enumerate.o: enumerate.c $(HEADERS)
 	gcc $(OPTIONS) -c enumerate.c
