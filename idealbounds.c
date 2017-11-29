@@ -46,6 +46,7 @@ int main(int argc, char *argv[])
 			printf("%d %d not found\n", i, dq->cosets[i].min->wordlength);
 			if(dq->cosets[i].min->wordlength < minimum)
 				minimum = dq->cosets[i].min->wordlength;
+			break;
 		} else {
 			printf("%d %d found\n", i, dq->cosets[i].min->wordlength);
 		}
