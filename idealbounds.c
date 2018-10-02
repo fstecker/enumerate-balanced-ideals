@@ -5,10 +5,24 @@
 #include <string.h>
 #include <stdio.h>
 
+static char* alphabetize(weylgroup_element_t *e, char *str)
+{
+  if(e->wordlength == 0)
+    sprintf(str, "1");
+  else {
+    for(int j = 0; j < e->wordlength; j++)
+      str[j] = e->word[j] + 'a';
+    str[e->wordlength] = 0;
+  }
+
+  return str;
+}
+
 int main(int argc, char *argv[])
 {
 	semisimple_type_t type;
 	simple_type_t simple;
+	char buf[100];
 
 	simple.series = 'A';
 	simple.rank = atoi(argv[1]);
@@ -43,12 +57,12 @@ int main(int argc, char *argv[])
 			}
 		}
 		if(!found) {
-			printf("%d %d not found\n", i, dq->cosets[i].min->wordlength);
+			printf("%s %d not found\n", alphabetize(dq->cosets[i].min, buf), dq->cosets[i].min->wordlength);
 			if(dq->cosets[i].min->wordlength < minimum)
 				minimum = dq->cosets[i].min->wordlength;
-			break;
+//			break;
 		} else {
-			printf("%d %d found\n", i, dq->cosets[i].min->wordlength);
+			printf("%s %d found\n", alphabetize(dq->cosets[i].min, buf), dq->cosets[i].min->wordlength);
 		}
 	}
 

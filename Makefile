@@ -5,14 +5,18 @@ HEADERS=weyl.h thickenings.h queue.h bitvec.h
 SPECIAL_OPTIONS=-O3 -flto -funroll-loops -Winline
 
 OPTIONS=-m64 -march=native -mtune=native -std=gnu99 -D_GNU_SOURCE $(SPECIAL_OPTIONS)
+NAME=enumerate-balanced-ideals
 
-all: enumerate idealbounds graph
+all: enumerate graph
+
+$(NAME).tar.bz2: $(NAME) $(HEADERS) enumerate.c weyl.c thickenings.c
+	tar cjhf $(NAME).tar.bz2 $(NAME)/enumerate.c $(NAME)/weyl.c $(NAME)/thickenings.c $(NAME)/weyl.h $(NAME)/thickenings.h $(NAME)/queue.h $(NAME)/bitvec.h $(NAME)/Makefile $(NAME)/graph.c
+
+$(NAME):
+	ln -s . $(NAME)
 
 enumerate: enumerate.o weyl.o thickenings.o
 	gcc $(OPTIONS) -o enumerate enumerate.o thickenings.o weyl.o
-
-idealbounds: idealbounds.o weyl.o
-	gcc $(OPTIONS) -o idealbounds idealbounds.o weyl.o
 
 graph: graph.o weyl.o
 	gcc $(OPTIONS) -o graph graph.o weyl.o
@@ -26,11 +30,8 @@ thickenings.o: thickenings.c $(HEADERS)
 weyl.o: weyl.c $(HEADERS)
 	gcc $(OPTIONS) -c weyl.c
 
-idealbounds.o: idealbounds.c $(HEADERS)
-	gcc $(OPTIONS) -c idealbounds.c
-
 graph.o: graph.c $(HEADERS)
 	gcc $(OPTIONS) -c graph.c
 
 clean:
-	rm -f enumerate idealbounds graph thickenings.o weyl.o enumerate.o idealbounds.o graph.o
+	rm -f enumerate graph thickenings.o weyl.o enumerate.o graph.o $(NAME) $(NAME).tar.bz2
