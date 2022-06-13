@@ -1,4 +1,5 @@
 *.o
+*.pdf
 enumerate
 idealbounds
 graph
